@@ -1,10 +1,13 @@
 import { ServerConnection, useCurrentRoute, useGlobal, useLanguage, useServers, useTabs } from "@opencode/app/desktop"
 import { showToast } from "@opencode/ui/toast"
-import { createEffect, createSignal, onCleanup, untrack } from "solid-js"
+import { Show, createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js"
 import type { ElectronAPI } from "../api-types"
 import type { StartupEvent } from "../startup/machine"
+import { BusinessSetup } from "./setup"
+import { parseProgress } from "./setup/machine"
 import {
   createOnboardingState,
+  selectOnboardingSetup,
   selectOnboardingWaiting,
   transitionOnboarding,
   type OnboardingEffect,
@@ -95,15 +98,15 @@ export function DesktopFirstLaunchOnboarding(props: {
             ctx.data.location.model.sync({ directory }),
           ])
         }).then(
-          () => dispatch({ type: "seed.succeeded", revealed: revealed(), canOpenDraft: canOpenDraft() }),
+          () => dispatch({ type: "seed.succeeded" }),
           (error) => dispatch({ type: "seed.failed", error, revealed: revealed() }),
         )
       }
 
       case "open-draft":
         return void tabs.newDraft({ server: sidecar, directory: effect.directory }).then(
-          (tab) => dispatch({ type: "draft.succeeded", tab, revealed: revealed() }),
-          (error) => dispatch({ type: "draft.failed", error, revealed: revealed() }),
+          (tab) => dispatch({ type: "draft.succeeded", tab }),
+          (error) => dispatch({ type: "draft.failed", error }),
         )
 
       case "select-draft":
@@ -141,7 +144,53 @@ export function DesktopFirstLaunchOnboarding(props: {
     })
   })
 
+  // A setup the owner left part way through, on an earlier launch, comes back where it stopped. One they skipped waits
+  // for them to start it again.
+  const [resumeDirectory, setResumeDirectory] = createSignal<string>()
+
+  onMount(() => {
+    if (untrack(() => props.pending)) return
+
+    void props.api.setupLoadProgress().then(
+      (saved) => {
+        const progress = parseProgress(saved)
+
+        if (progress && !progress.skipped) setResumeDirectory(progress.directory)
+      },
+      () => undefined,
+    )
+  })
+
+  const setupDirectory = () => selectOnboardingSetup(state()) ?? resumeDirectory()
+  const sdk = () => global.serverCtx(sidecar)?.sdk.api
+
   onCleanup(() => dispatch({ type: "disposed" }))
 
-  return null
+  return (
+    <Show when={setupDirectory()} keyed>
+      {(directory) => (
+        <Show when={sdk()}>
+          {(client) => (
+            <BusinessSetup
+              api={props.api}
+              sdk={client()}
+              directory={directory}
+              onDone={() => {
+                if (!resumeDirectory()) return dispatch({ type: "setup.done", canOpenDraft: canOpenDraft() })
+
+                // A setup resumed on a later launch opens its chat here: the first-launch run is long over.
+                setResumeDirectory(undefined)
+
+                if (canOpenDraft())
+                  void tabs.newDraft({ server: sidecar, directory }).then(
+                    (tab) => tabs.select(tab),
+                    (error) => console.error("[desktop-onboarding] draft after setup failed", error),
+                  )
+              }}
+            />
+          )}
+        </Show>
+      )}
+    </Show>
+  )
 }

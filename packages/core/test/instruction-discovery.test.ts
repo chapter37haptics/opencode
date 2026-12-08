@@ -220,6 +220,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
         const directory = path.join(project, "packages", "core")
         const outside = path.join(tmp.path, "AGENTS.md")
         const globalFile = path.join(global, "AGENTS.md")
+        const businessFile = path.join(global, "BUSINESS.md")
         const sharedFile = path.join(shared, "AGENTS.md")
         const projectFile = path.join(project, "AGENTS.md")
         const packageFile = path.join(directory, "AGENTS.md")
@@ -229,6 +230,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
             await fs.mkdir(directory, { recursive: true })
             await fs.writeFile(outside, "outside")
             await fs.writeFile(globalFile, "global")
+            await fs.writeFile(businessFile, "business")
             await fs.writeFile(sharedFile, "shared")
             await fs.writeFile(projectFile, "project")
             await fs.writeFile(packageFile, "package")
@@ -239,6 +241,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           expect(yield* watcher.subscriptions()).toEqual([
             { path: globalFile, type: "file" },
             { path: path.join(home, ".claude", "CLAUDE.md"), type: "file" },
+            { path: businessFile, type: "file" },
             { path: packageFile, type: "file" },
             { path: path.join(directory, "CLAUDE.md"), type: "file" },
             { path: path.join(project, "packages", "AGENTS.md"), type: "file" },
@@ -258,6 +261,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           expect(initialized.text).toBe(
             [
               `Instructions from: ${globalFile}\nglobal`,
+              `Instructions from: ${businessFile}\nbusiness`,
               `Instructions from: ${packageFile}\npackage`,
               `Instructions from: ${projectFile}\nproject`,
               `Instructions from: ${sharedFile}\nshared`,
@@ -279,6 +283,8 @@ describe("ConfigInstructionPlugin.Plugin", () => {
 
           yield* Effect.promise(() => fs.rm(globalFile))
           yield* emitAndWait({ type: "delete", path: globalFile })
+          yield* Effect.promise(() => fs.rm(businessFile))
+          yield* emitAndWait({ type: "delete", path: businessFile })
           yield* Effect.promise(() => fs.rm(projectFile))
           yield* emitAndWait({ type: "delete", path: projectFile })
           yield* Effect.promise(() => fs.rm(sharedFile))
@@ -578,6 +584,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           expect(yield* watcher.subscriptions()).toEqual([
             { path: path.join(global, "AGENTS.md"), type: "file" },
             { path: path.join(home, ".claude", "CLAUDE.md"), type: "file" },
+            { path: path.join(global, "BUSINESS.md"), type: "file" },
             { path: path.join(directory, "AGENTS.md"), type: "file" },
             { path: path.join(directory, "CLAUDE.md"), type: "file" },
             { path: path.join(project, "packages", "AGENTS.md"), type: "file" },

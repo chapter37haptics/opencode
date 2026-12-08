@@ -1,26 +1,29 @@
 /**
  * First-launch onboarding in one window: once its tabs are restored it tells main whether to create the default
- * project, adds that project, then opens a draft in it. Startup keeps the splash up for it, but the hydration timeout
- * can show the app first. From then on the run never navigates, and a failure is a toast rather than the error page.
+ * project, adds that project, runs the business setup over the app, then opens a draft in it. Startup keeps the splash
+ * up until setup shows, but the hydration timeout can show the app first. From then on the run never navigates, and a
+ * failure is a toast rather than the error page.
  */
 export type OnboardingState =
   | { readonly status: "waiting" }
   | { readonly status: "finishing" }
   | { readonly status: "seeding"; readonly directory: string }
+  | { readonly status: "setup"; readonly directory: string }
   | { readonly status: "drafting" }
   | { readonly status: "done" }
   | { readonly status: "disposed" }
 
 // `revealed` is whether startup already showed the app when the result arrived; `canOpenDraft` whether the window still
-// shows Home with no tabs, as nothing such as a deep link opened one meanwhile.
+// shows Home with no tabs once setup ends, as nothing such as a deep link opened one meanwhile.
 export type OnboardingEvent<Tab> =
   | { readonly type: "tabs.hydrated"; readonly shouldTrigger: boolean }
   | { readonly type: "finish.succeeded"; readonly directory: string | null }
   | { readonly type: "finish.failed"; readonly error: unknown; readonly revealed: boolean }
-  | { readonly type: "seed.succeeded"; readonly revealed: boolean; readonly canOpenDraft: boolean }
+  | { readonly type: "seed.succeeded" }
   | { readonly type: "seed.failed"; readonly error: unknown; readonly revealed: boolean }
-  | { readonly type: "draft.succeeded"; readonly tab: Tab; readonly revealed: boolean }
-  | { readonly type: "draft.failed"; readonly error: unknown; readonly revealed: boolean }
+  | { readonly type: "setup.done"; readonly canOpenDraft: boolean }
+  | { readonly type: "draft.succeeded"; readonly tab: Tab }
+  | { readonly type: "draft.failed"; readonly error: unknown }
   | { readonly type: "disposed" }
 
 export type OnboardingEffect<Tab> =
@@ -78,17 +81,21 @@ export function transitionOnboarding<Tab>(
     case "seed.succeeded":
       if (state.status !== "seeding") return unchanged(state)
 
-      // Once the app shows, the user may already be somewhere else: the project is added, but no draft opens.
-      if (event.revealed || !event.canOpenDraft) return settled()
+      // Setup covers the window, so startup can show it.
+      return { state: { status: "setup", directory: state.directory }, effects: [{ type: "notify-settled" }] }
+
+    case "setup.done":
+      if (state.status !== "setup") return unchanged(state)
+
+      // The user may already be somewhere else: the project is added, but no draft opens.
+      if (!event.canOpenDraft) return { state: DONE, effects: [] }
 
       return { state: { status: "drafting" }, effects: [{ type: "open-draft", directory: state.directory }] }
 
     case "draft.succeeded":
       if (state.status !== "drafting") return unchanged(state)
 
-      if (event.revealed) return settled()
-
-      return { state: DONE, effects: [{ type: "select-draft", tab: event.tab }, { type: "notify-settled" }] }
+      return { state: DONE, effects: [{ type: "select-draft", tab: event.tab }] }
 
     case "finish.failed":
       return state.status === "finishing" ? failed(event) : unchanged(state)
@@ -96,13 +103,20 @@ export function transitionOnboarding<Tab>(
     case "seed.failed":
       return state.status === "seeding" ? failed(event) : unchanged(state)
 
+    // The app already shows once setup ends.
     case "draft.failed":
-      return state.status === "drafting" ? failed(event) : unchanged(state)
+      return state.status === "drafting"
+        ? { state: DONE, effects: [{ type: "show-error-toast", error: event.error }] }
+        : unchanged(state)
   }
 }
 
 /** The step that waits for the window's tabs to be restored before the run starts. */
 export const selectOnboardingWaiting = (state: OnboardingState) => state.status === "waiting"
+
+/** The project the business setup runs in while it shows. */
+export const selectOnboardingSetup = (state: OnboardingState) =>
+  state.status === "setup" ? state.directory : undefined
 
 function settled<Tab>(): OnboardingTransition<Tab> {
   return { state: DONE, effects: [{ type: "notify-settled" }] }

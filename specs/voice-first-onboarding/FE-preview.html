@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice-first onboarding preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<style>
+:root{--blue:#166FE5;--fb:#1877F2;--deep:#0F5BC4;--deeper:#0B4FAE;--ink:#082A63;--mist:#DCE8FB;--paper:#FFFFFF;--warn-bg:#FFF3D6;--warn-ink:#4A3200;--warn-dot:#B86E00}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--blue);color:#fff;min-height:100vh}
+a{color:#fff}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.mu{color:var(--mist)}
+.b1{display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--deep);font-weight:700;font-size:17px;padding:16px 26px;border-radius:16px;border:none;text-decoration:none}
+.b2{display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:17px;padding:16px 24px;border-radius:16px;border:none}
+.lnk{background:none;border:none;color:#fff;text-decoration:underline;font-weight:600;font-size:15px;padding:8px}
+.ch{font-size:13px;font-weight:700;background:rgba(255,255,255,.16);padding:7px 12px;border-radius:999px}
+.pn{background:rgba(11,79,174,.55);border-radius:24px}
+/* Preview toolbar */
+.bar{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--ink);box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.bar b{font-size:13px;margin-right:6px}
+.bar button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
+.bar button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.bar .sep{flex:1}
+.wrap{padding-top:60px}
+header.steps{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px 32px;border-bottom:1px solid rgba(255,255,255,.18)}
+header.steps ol{display:flex;gap:8px;list-style:none;margin:0;padding:0;flex-wrap:wrap;font-size:13px;font-weight:600}
+header.steps li{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);color:var(--mist)}
+header.steps li.on{background:#fff;color:var(--deep);border-color:#fff}
+header.steps li.dn{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
+main{max-width:1180px;margin:0 auto;padding:40px 24px 64px}
+.screen{display:none}.screen.on{display:block}
+h1{margin:0;font-weight:800;letter-spacing:-.02em}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
+.grid6{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.tile{display:flex;align-items:center;gap:14px;text-align:left;color:#fff;background:var(--deep);border:2px solid transparent;border-radius:20px;padding:16px}
+.tile.ok{background:var(--deeper);border-color:#fff}
+.tile.err{border-color:#FFD27A}
+.ico{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{font-size:14px;font-weight:700;background:#fff;color:var(--deep);padding:8px 14px;border-radius:10px;white-space:nowrap}
+.two{display:flex;flex-wrap:wrap;gap:24px}
+.two>.l{flex:999 1 520px;min-width:0}.two>.r{flex:1 1 320px;display:flex;flex-direction:column;gap:14px}
+.mic{position:relative;width:132px;height:132px;border:none;background:transparent;padding:0;margin:8px 0}
+.mic .core{position:absolute;inset:0;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 16px 40px rgba(5,40,100,.35)}
+.mic.off .core{background:rgba(255,255,255,.6)}
+.ring{position:absolute;inset:0;border-radius:50%;background:#fff;animation:pulse 2.4s ease-out infinite}
+.mic.off .ring{display:none}
+@keyframes pulse{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.9);opacity:0}}
+.lvl{display:flex;gap:5px;align-items:center;height:36px}.lvl i{width:6px;border-radius:3px;background:#fff;animation:lv 1s ease-in-out infinite}
+@keyframes lv{0%,100%{height:10px}50%{height:34px}}
+@media (prefers-reduced-motion:reduce){.ring,.lvl i{animation:none}.lvl i{height:18px}}
+.fits{background:rgba(255,255,255,.1);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.check{background:var(--warn-bg);color:var(--warn-ink);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.dot{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.prog{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px;width:100%;max-width:520px}
+.prog li{display:flex;align-items:center;gap:12px;background:rgba(11,79,174,.55);border-radius:16px;padding:16px 18px;font-weight:700;text-align:left}
+.loader{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.doc{background:#fff;color:#1C2B39;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:16px}
+.doc h3{margin:0;font-size:13px;font-weight:800;color:var(--deep);text-transform:uppercase;letter-spacing:.05em}
+.gap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--warn-bg);border-radius:16px;padding:14px 16px;color:var(--warn-ink)}
+.tag{font-size:12px;font-weight:800;background:#FCE3A6;padding:4px 10px;border-radius:8px}
+.navdoc{display:flex;flex-direction:column;gap:2px;text-align:left;padding:14px 18px;border-radius:18px;border:none;background:var(--deep);color:#fff}
+.navdoc.on{background:#fff;color:var(--deep)}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.slot{border:2px dashed rgba(255,255,255,.45);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.slot.full{border-style:solid;border-color:#fff;background:var(--deeper)}
+.drop{border:2px dashed #fff;border-radius:24px;padding:32px;text-align:center;background:rgba(255,255,255,.06)}
+select{font:inherit;font-size:13px;border-radius:8px;padding:6px;border:none}
+.fine{font-size:12px}
+/* Overlays */
+.ov{position:fixed;inset:56px 0 0 0;z-index:40;overflow:auto;padding:28px 20px 60px;display:none}
+.ov.on{display:block}
+#wireflow{background:#F4F7FC;color:#1C2B39}
+#mood{background:#0A2350}
+.wf{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;justify-content:center;max-width:1300px;margin:0 auto}
+.wfcol{display:flex;flex-direction:column;align-items:center;gap:6px;width:170px}
+.wfbox{width:170px;height:118px;border:2px solid #1C2B39;border-radius:10px;background:#fff;padding:8px;display:flex;flex-direction:column;gap:5px}
+.wfbox .t{font-size:11px;font-weight:800}
+.wfbox .r{height:7px;background:#C9D3E1;border-radius:3px}
+.wfbox .btn{height:14px;width:60%;background:#1877F2;border-radius:4px;margin-top:auto}
+.wfnote{font-size:11px;color:#41526A;text-align:center;line-height:1.35}
+.arr{display:flex;flex-direction:column;align-items:center;justify-content:center;width:84px;min-height:118px;font-size:11px;font-weight:700;color:#1877F2;text-align:center}
+.arr svg{width:70px;height:16px}
+.dia{width:84px;height:84px;transform:rotate(45deg);border:2px solid #B86E00;background:#FFF3D6;display:flex;align-items:center;justify-content:center;margin:17px}
+.dia span{transform:rotate(-45deg);font-size:10px;font-weight:800;color:#4A3200;text-align:center;width:90px}
+.term{font-size:11px;font-weight:800;padding:6px 12px;border-radius:999px;background:#1C2B39;color:#fff;align-self:center}
+.mb{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:170px;gap:12px}
+.mt{border-radius:18px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;overflow:hidden;position:relative}
+.mt small{font-size:12px;opacity:.85}
+.sw{display:flex;flex-wrap:wrap;gap:10px;max-width:1200px;margin:16px auto 0}
+.sw div{flex:1 1 140px;height:110px;border-radius:14px;display:flex;align-items:flex-end;padding:10px;font-size:13px;font-weight:700}
+@media (max-width:640px){header.steps{padding:14px 16px}main{padding:28px 16px 48px}h1{font-size:30px!important}}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Preview controls">
+  <button type="button" id="tWire" aria-pressed="false">Show wireflow</button>
+  <button type="button" id="tMood" aria-pressed="false">Show mood board</button>
+  <span class="sep"></span>
+  <b>Screens:</b>
+  <button type="button" data-go="welcome" aria-pressed="true">Welcome</button>
+  <button type="button" data-go="talk" aria-pressed="false">Business interview</button>
+  <button type="button" data-go="draft" aria-pressed="false">Drafting</button>
+  <button type="button" data-go="how" aria-pressed="false">How you work</button>
+  <button type="button" data-go="review" aria-pressed="false">Review</button>
+  <button type="button" data-go="upload" aria-pressed="false">Upload</button>
+</div>
+
+<div class="wrap">
+<header class="steps">
+  <span style="font-weight:700;font-size:17px">Getting set up</span>
+  <ol id="steps"><li>1 · Connect</li><li>2 · Your business</li><li>3 · How you work</li><li>4 · Review</li></ol>
+  <button type="button" class="lnk" data-go="done" style="font-size:14px">Skip setup for now</button>
+</header>
+
+<main>
+<!-- 1 Welcome -->
+<section class="screen on" id="welcome" data-step="0">
+  <div class="center" style="gap:28px">
+    <div class="center" style="max-width:760px">
+      <h1 style="font-size:46px;line-height:1.15">Let's get to know your business.</h1>
+      <p class="mu" style="margin:0;font-size:18px;line-height:1.6">Connect the accounts you already use, then just talk. While you answer, I'll check what you say against your email, calendar and files, so the notes I write are right the first time.</p>
+    </div>
+    <section class="pn" style="width:100%;max-width:960px;padding:26px;display:flex;flex-direction:column;gap:18px;text-align:left">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+        <h2 style="margin:0;font-size:20px;font-weight:800">Connect your accounts</h2><span class="ch" id="count">2 connected</span>
+      </div>
+      <div class="grid6" id="tiles"></div>
+      <p class="mu" style="margin:0;font-size:14px;display:flex;gap:10px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>Read-only. I never send, delete or change anything in your accounts.</p>
+    </section>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:center">
+      <button type="button" class="b1" data-go="talk"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Start talking</button>
+      <button type="button" class="b2" data-go="upload">I already have my documents</button>
+    </div>
+    <span class="mu" style="font-size:14px">About 20 minutes of talking. You can skip connecting and do it later.</span>
+  </div>
+</section>
+
+<!-- 2 Talk -->
+<section class="screen" id="talk" data-step="1">
+  <div class="two">
+    <div class="l center" style="justify-content:center;padding:12px 0">
+      <span class="ch">Question 3 of about 10</span>
+      <h1 style="font-size:34px;line-height:1.25;max-width:640px">Who are your best customers, and how do they usually find you?</h1>
+      <p class="mu" style="margin:0;font-size:17px;max-width:540px;line-height:1.55">Take your time. Ramble, go off on tangents, tell me a story. I'll sort it out.</p>
+      <button type="button" class="mic" aria-label="Pause listening" data-mic><span class="ring"></span><span class="ring" style="animation-delay:1.2s"></span><span class="core"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#166FE5" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></button>
+      <div class="lvl" data-lvl aria-live="polite"><i></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i><span style="font-weight:700;margin-left:8px">I'm listening…</span></div>
+      <p class="mu" style="margin:0;font-size:16px;line-height:1.6;max-width:600px;font-style:italic">"…mostly young families around here, honestly. A lot of them find us at the farmers market on Saturdays, and we're closed Mondays so I can rest…"</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+        <button type="button" class="b1" data-go="draft">Done talking</button>
+        <button type="button" class="b2">Say that again?</button>
+        <button type="button" class="lnk" data-type>Type instead</button>
+      </div>
+      <div data-typebox hidden style="width:100%;max-width:600px"><label for="ta" class="mu" style="font-size:14px">Your answer</label><textarea id="ta" rows="4" style="width:100%;font:inherit;border-radius:14px;padding:12px;border:none;margin-top:6px"></textarea></div>
+    </div>
+    <aside class="r">
+      <div class="pn" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+        <h2 style="margin:0;font-size:17px;font-weight:800">From your accounts</h2>
+        <div class="fits"><span style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800"><span class="dot" style="background:#fff"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0F5BC4" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>This fits</span><span style="font-size:15px;line-height:1.5">Your calendar has "Farmers market" every Saturday at 7 AM. I'll note it as your main way new customers find you.</span><span class="mu fine" style="font-weight:600">Google Calendar</span></div>
+        <div class="check"><span style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800"><span class="dot" style="background:var(--warn-dot);color:#fff">?</span>Let's double-check</span><span style="font-size:15px;line-height:1.5">You said you're closed Mondays, but four emails last month confirm Monday pickups. Which is right?</span><span class="fine" style="font-weight:600;color:#6B4A00">Gmail · 4 emails in November</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" style="font-size:14px;font-weight:700;background:var(--deep);color:#fff;border:none;border-radius:10px;padding:10px 12px">Pickups only on Mondays</button><button type="button" style="font-size:14px;font-weight:700;background:transparent;color:var(--warn-ink);border:1px solid #B88A2E;border-radius:10px;padding:10px 12px">I'll explain</button></div></div>
+      </div>
+      <span class="mu fine">Example answers and account details, for the preview only.</span>
+    </aside>
+  </div>
+</section>
+
+<!-- 3 Drafting -->
+<section class="screen" id="draft" data-step="1">
+  <div class="center" style="gap:24px;padding-top:20px">
+    <span class="ch">Brain dump complete</span>
+    <h1 style="font-size:40px">Writing your first four documents</h1>
+    <p class="mu" style="margin:0;font-size:17px;max-width:560px">I'm only using what you told me. Anything you didn't cover gets marked so you can answer it later.</p>
+    <ul class="prog">
+      <li><span class="dot" style="background:#fff;width:26px;height:26px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0F5BC4" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>Brand context</li>
+      <li><span class="dot" style="background:#fff;width:26px;height:26px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0F5BC4" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>Voice and tone</li>
+      <li><span class="loader" aria-hidden="true"></span>Current priorities</li>
+      <li class="mu" style="font-weight:600"><span class="dot" style="border:2px solid rgba(255,255,255,.4);width:26px;height:26px"></span>AI instruction guide</li>
+    </ul>
+    <button type="button" class="b1" data-go="how">Next: how you work</button>
+  </div>
+</section>
+
+<!-- 4 How you work -->
+<section class="screen" id="how" data-step="2">
+  <div class="two">
+    <div class="l center" style="justify-content:center;padding:12px 0">
+      <span class="ch">Question 5 of about 12</span>
+      <h1 style="font-size:34px;line-height:1.25;max-width:640px">Who do you always answer quickly, and who can wait a day?</h1>
+      <p class="mu" style="margin:0;font-size:17px;max-width:540px">This one is about how you like to work, so I never have to guess.</p>
+      <button type="button" class="mic" aria-label="Pause listening" data-mic><span class="ring"></span><span class="core"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#166FE5" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></button>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center"><button type="button" class="b1" data-go="review">Done talking</button><button type="button" class="lnk">Type instead</button></div>
+    </div>
+    <aside class="r">
+      <div class="pn" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+        <h2 style="margin:0;font-size:17px;font-weight:800">From your accounts</h2>
+        <div class="fits"><span style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800"><span class="dot" style="background:#fff"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0F5BC4" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>This fits</span><span style="font-size:15px;line-height:1.5">You reply to Corner Cafe within the hour, every time this month.</span><span class="mu fine" style="font-weight:600">Outlook</span></div>
+        <div class="check"><span style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800"><span class="dot" style="background:var(--warn-dot);color:#fff">?</span>Let's double-check</span><span style="font-size:15px;line-height:1.5">You said no calls before 10 AM, but you have three 8 AM supplier calls this week.</span><span class="fine" style="font-weight:600;color:#6B4A00">Outlook Calendar</span></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- 5 Review -->
+<section class="screen" id="review" data-step="3">
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px">
+    <div style="max-width:680px;display:flex;flex-direction:column;gap:8px"><h1 style="font-size:38px">Your business brain is ready.</h1><p class="mu" style="margin:0;font-size:17px">Here's what I learned, double-checked against your accounts. Anything I'm still unsure about is highlighted, and you can answer it out loud.</p></div>
+    <button type="button" class="b1" data-go="done">Looks good, let's start building</button>
+  </div>
+  <div class="two">
+    <nav class="r" aria-label="Your documents" id="docnav" style="flex:1 1 280px"></nav>
+    <article class="l doc" id="docview" aria-live="polite"></article>
+  </div>
+</section>
+
+<!-- Upload -->
+<section class="screen" id="upload" data-step="-1">
+  <div class="center" style="gap:22px">
+    <h1 style="font-size:40px">Already have your documents? Drop them here.</h1>
+    <p class="mu" style="margin:0;font-size:17px;max-width:620px">I'll work out which is which. PDF, Word, text or Markdown all work.</p>
+    <div class="drop" style="width:100%;max-width:900px"><strong style="font-size:18px">Drag files here</strong><p class="mu" style="margin:6px 0 14px">or</p><button type="button" class="b1" style="font-size:15px;padding:12px 20px">Choose files</button></div>
+    <div class="slots" style="width:100%;max-width:1100px;text-align:left" id="slots"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center"><button type="button" class="b1" data-go="review">Continue to review</button><button type="button" class="b2" data-go="welcome">Back</button></div>
+  </div>
+</section>
+
+<!-- Done -->
+<section class="screen" id="done" data-step="9">
+  <div class="center" style="padding-top:60px"><h1 style="font-size:40px">All set.</h1><p class="mu" style="font-size:17px;max-width:520px">The app opens with a new chat. Your five documents are used in every conversation, and you can change them any time in Settings.</p><button type="button" class="b2" data-go="welcome">Start the preview again</button></div>
+</section>
+</main>
+</div>
+
+<!-- Wireflow -->
+<div class="ov" id="wireflow" role="region" aria-label="Wireflow">
+  <h2 style="text-align:center;margin:0 0 6px;font-size:24px">Main flow</h2>
+  <p style="text-align:center;margin:0 0 24px;color:#41526A">Entry is first launch. Exit is the normal app with a new chat open.</p>
+  <div class="wf">
+    <span class="term">ENTRY · first launch</span>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>opens</div>
+    <div class="wfcol"><div class="wfbox"><span class="t">Welcome + connect</span><span class="r"></span><span class="r" style="width:70%"></span><span class="r" style="width:85%"></span><span class="btn"></span></div><span class="wfnote">Six read-only accounts, all optional.</span></div>
+    <div class="dia"><span>Talk or upload?</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>tap Start talking</div>
+    <div class="wfcol"><div class="wfbox"><span class="t">Business interview</span><span class="r" style="width:50%;margin:0 auto"></span><span style="width:34px;height:34px;border-radius:50%;background:#1877F2;align-self:center"></span><span class="r" style="width:80%"></span></div><span class="wfnote">Name first, then ~10 voice questions. "This fits" / "Let's double-check".</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>auto after "Brain dump complete"</div>
+    <div class="wfcol"><div class="wfbox"><span class="t">Drafting</span><span class="r"></span><span class="r"></span><span class="r"></span><span class="r"></span></div><span class="wfnote">Four documents written automatically.</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>tap Next</div>
+    <div class="wfcol"><div class="wfbox"><span class="t">How you work</span><span style="width:34px;height:34px;border-radius:50%;background:#1877F2;align-self:center"></span><span class="r" style="width:80%"></span></div><span class="wfnote">~12 voice questions, makes doc 5.</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>done talking</div>
+    <div class="wfcol"><div class="wfbox"><span class="t">Review</span><span class="r" style="width:40%"></span><span class="r"></span><span class="r" style="background:#FCE3A6"></span><span class="btn"></span></div><span class="wfnote">Answer gaps by voice, edit text.</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>tap Looks good</div>
+    <span class="term">EXIT · app + new chat</span>
+  </div>
+  <div class="wf" style="margin-top:34px">
+    <span class="wfnote" style="width:180px;font-weight:700">Branch from "Talk or upload?"</span>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>tap I already have my documents</div>
+    <div class="wfcol"><div class="wfbox"><span class="t">Upload</span><span class="r" style="height:30px;background:#E7F0FD;border:1px dashed #1877F2"></span><span class="r"></span><span class="btn"></span></div><span class="wfnote">Files auto-matched to 5 slots; fix or talk to fill gaps.</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#1877F2" stroke-width="2"/></svg>tap Continue</div>
+    <span class="wfnote" style="width:120px;font-weight:700">→ Review</span>
+    <div class="dia" style="margin-left:40px"><span>Mic allowed?</span></div>
+    <div class="arr"><svg viewBox="0 0 70 16"><path d="M0 8h62M56 2l8 6-8 6" fill="none" stroke="#B86E00" stroke-width="2"/></svg>no</div>
+    <span class="wfnote" style="width:150px;font-weight:700">Same screens, typing instead of voice</span>
+  </div>
+</div>
+
+<!-- Mood board -->
+<div class="ov" id="mood" role="region" aria-label="Mood board">
+  <div class="mb">
+    <div class="mt" style="grid-column:span 2;grid-row:span 2;background:#1877F2"><span style="font-size:13px;font-weight:700;opacity:.85">MOOD</span><span style="font-size:44px;font-weight:800;line-height:1.05;letter-spacing:-.02em">Sunny, friendly,<br>talk-it-out.</span><small>Feels like chatting with a helpful neighbor, not filling forms. Bold blue fields, big white type, generous round corners.</small></div>
+    <div class="mt" style="background:radial-gradient(circle at 30% 30%,#fff 0 18%,#1877F2 19% 100%)"><small style="color:#fff">Light: one bright source, the mic glows</small></div>
+    <div class="mt" style="background:repeating-linear-gradient(135deg,#166FE5 0 10px,#1877F2 10px 20px)"><small>Texture: soft, flat, no gloss</small></div>
+    <div class="mt" style="background:#fff;color:#0F5BC4"><span style="font-size:30px;font-weight:800">Aa</span><small style="color:#0F5BC4">Type: rounded geometric sans, heavy headings</small></div>
+    <div class="mt" style="background:#FFF3D6;color:#4A3200"><span style="font-weight:800">Let's double-check</span><small>Warm amber only for questions, never errors</small></div>
+    <div class="mt" style="background:#0B4FAE;align-items:center;justify-content:center"><div style="display:flex;gap:6px;align-items:center;height:60px"><i style="width:8px;height:20px;background:#fff;border-radius:4px"></i><i style="width:8px;height:48px;background:#fff;border-radius:4px"></i><i style="width:8px;height:32px;background:#fff;border-radius:4px"></i><i style="width:8px;height:56px;background:#fff;border-radius:4px"></i><i style="width:8px;height:24px;background:#fff;border-radius:4px"></i></div><small>Motion: breathing levels, slow pulses</small></div>
+    <div class="mt" style="background:linear-gradient(180deg,#DCE8FB,#fff);color:#1C2B39"><span style="font-style:italic">"…we're closed Mondays so I can rest…"</span><small>Their own words, quoted back</small></div>
+    <div class="mt" style="background:#0F5BC4;border:2px solid #fff"><span style="font-weight:800">✓ Connected</span><small>Big touch targets, clear states</small></div>
+    <div class="mt" style="background:#082A63"><span style="font-weight:800;font-size:22px">No jargon.</span><small>"Accounts", "documents", "talk". Never "API", "token", "model".</small></div>
+  </div>
+  <div class="sw">
+    <div style="background:#082A63">#082A63</div>
+    <div style="background:#0B4FAE">#0B4FAE</div>
+    <div style="background:#0F5BC4">#0F5BC4</div>
+    <div style="background:#1877F2">#1877F2</div>
+    <div style="background:#DCE8FB;color:#082A63">#DCE8FB</div>
+    <div style="background:#FFFFFF;color:#082A63">#FFFFFF</div>
+  </div>
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic={mail:'<path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'};
+const acc=[['Gmail','Email','mail','ok'],['Outlook','Email','mail','no'],['Google Calendar','Calendar','cal','ok'],['Outlook Calendar','Calendar','cal','no'],['Google Drive','Files','folder','err'],['OneDrive','Files','folder','no']];
+function tiles(){$('#tiles').innerHTML=acc.map((a,i)=>`<button type="button" class="tile ${a[3]==='ok'?'ok':a[3]==='err'?'err':''}" data-i="${i}"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true">${ic[a[2]]}</svg></span><span style="flex:1"><span style="display:block;font-weight:700">${a[0]}</span><span class="mu" style="font-size:13px">${a[3]==='err'?'Sign-in was cancelled':a[1]+' · read-only'}</span></span>${a[3]==='ok'?'<span style="font-weight:700;font-size:13px">✓ Connected</span>':`<span class="pill">${a[3]==='err'?'Try again':'Connect'}</span>`}</button>`).join('');$('#count').textContent=acc.filter(a=>a[3]==='ok').length+' connected';}
+$('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;const a=acc[b.dataset.i];a[3]=a[3]==='ok'?'no':'ok';tiles();});
+tiles();
+const docs=[{t:'Brand context',s:'1 thing to check',tag:'ASK ME',ask:"What does a dozen bagels cost? I couldn't find a price in your email or files.",b:[['What we do','A neighborhood sourdough bakery.'],['Who we serve','Young families nearby. Most find us at the Saturday farmers market.'],['Hours','Closed to walk-ins on Mondays. Monday is for pre-order pickups only.']]},{t:'Voice and tone',s:'Looks complete',b:[['How I sound','Warm, a bit playful, never salesy.'],['Phrases I use','"Fresh out of the oven." "Come say hi."'],['Words I hate','"Artisanal." "Curated."']]},{t:'Current priorities',s:'1 thing to check',tag:'ASK ME',ask:'When do you want the wholesale cafe deal done by?',b:[['Next 90 days','1. Land one wholesale cafe. 2. Start online pre-orders. 3. Take Sundays off.']]},{t:'AI instruction guide',s:'Looks complete',b:[['Always','Show me drafts before anything goes to a customer.'],['Never','Change a price or post on social media for me.']]},{t:'How I work',s:'1 thing to check',tag:'CHECK',ask:'Do you answer wholesale customers the same day?',b:[['My hours','Up at 4 AM to bake. No calls before 10 AM.'],['How I like things written','Three bullets and one question. Short and warm.']]}];
+let sel=0;
+function review(){$('#docnav').innerHTML=docs.map((d,i)=>`<button type="button" class="navdoc ${i===sel?'on':''}" data-d="${i}" aria-current="${i===sel}"><span style="font-weight:700">${d.t}</span><span style="font-size:13px;font-weight:600">${d.s}</span></button>`).join('');const d=docs[sel];$('#docview').innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2 style="margin:0;font-size:24px">${d.t}</h2><button type="button" style="font-size:14px;font-weight:600;background:#E7F0FD;color:#0F5BC4;border:none;border-radius:12px;padding:10px 14px">Edit by typing</button></div>`+d.b.map(x=>`<div><h3>${x[0]}</h3><p style="margin:6px 0 0;font-size:16px;line-height:1.6">${x[1]}</p></div>`).join('')+(d.tag?`<div class="gap"><span class="tag">${d.tag}</span><span style="flex:1 1 220px">${d.ask}</span><button type="button" style="font-size:15px;font-weight:700;background:#166FE5;color:#fff;border:none;border-radius:12px;padding:12px 16px;display:inline-flex;gap:8px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Answer out loud</button></div>`:'')+'<span style="font-size:13px;color:#5A6B7D">Example content for the preview only.</span>';}
+$('#docnav').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){sel=+b.dataset.d;review();}});
+review();
+$('#docview').addEventListener('click',()=>{});
+const slots=[['Brand context','brand-one-pager.pdf'],['Voice and tone','how-we-talk.docx'],['Current priorities',null],['AI instruction guide','assistant-rules.md'],['How I work',null]];
+$('#slots').innerHTML=slots.map(s=>`<div class="slot ${s[1]?'full':''}"><strong>${s[0]}</strong>${s[1]?`<span style="font-size:14px">${s[1]}</span><label class="fine mu">Wrong match? <select aria-label="Move ${s[1]}">${slots.map(o=>`<option ${o[0]===s[0]?'selected':''}>${o[0]}</option>`).join('')}</select></label>`:'<span class="mu" style="font-size:14px">Nothing yet</span><button type="button" class="b2" style="font-size:14px;padding:10px 14px;margin-top:auto">Talk it through instead</button>'}</div>`).join('');
+const steps=$$('#steps li');
+function go(id){$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id));const st=+$('#'+id).dataset.step;steps.forEach((li,i)=>{li.className=i===st?'on':(st>i||st===9)?'dn':'';});$$('.bar [data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===id));closeOv();window.scrollTo(0,0);}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);const m=e.target.closest('[data-mic]');if(m){m.classList.toggle('off');const off=m.classList.contains('off');m.setAttribute('aria-label',off?'Start listening':'Pause listening');const l=$('[data-lvl]',m.parentElement);if(l)l.innerHTML=off?'<span style="font-weight:600">Paused. Tap the mic when you\'re ready.</span>':'<i></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i><span style="font-weight:700;margin-left:8px">I\'m listening…</span>';}const t=e.target.closest('[data-type]');if(t){const box=$('[data-typebox]',t.closest('.l'));box.hidden=!box.hidden;if(!box.hidden)$('textarea',box).focus();}});
+function closeOv(){['wireflow','mood'].forEach(id=>$('#'+id).classList.remove('on'));$('#tWire').setAttribute('aria-pressed','false');$('#tMood').setAttribute('aria-pressed','false');$('#tWire').textContent='Show wireflow';$('#tMood').textContent='Show mood board';}
+function tog(btn,id,label){const on=!$('#'+id).classList.contains('on');closeOv();if(on){$('#'+id).classList.add('on');btn.setAttribute('aria-pressed','true');btn.textContent='Hide '+label;}}
+$('#tWire').onclick=e=>tog(e.currentTarget,'wireflow','wireflow');
+$('#tMood').onclick=e=>tog(e.currentTarget,'mood','mood board');
+go('welcome');
+</script>
+</body>
+</html>
