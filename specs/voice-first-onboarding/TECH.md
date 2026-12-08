@@ -61,5 +61,6 @@ Not in this change: a Settings entry to redo setup (Behavior 26), and hiding set
 ## 5. Risks
 
 - The Composio API key is project-wide: anyone holding it can read every connected account. Fine on one machine; before shipping to customers it moves behind a small server that issues per-user sessions (approved plan).
+- Without a `COMPOSIO_AUTH_CONFIG_*` id, an account signs in through Composio's managed sign-in, which may ask for more than read access (for example sending email). Setup only ever runs the fixed reads, but for the read-only promise to hold at sign-in, make read-only auth configs in the Composio dashboard and put their ids in `setup.env`.
 - Voice needs an OpenAI key on the machine; without one, answers are typed.
 - Interview sessions use the owner's default model; with no provider set up, the interview shows its retry state.

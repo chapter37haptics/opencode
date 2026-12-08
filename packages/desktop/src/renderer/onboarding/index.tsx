@@ -176,8 +176,16 @@ export function DesktopFirstLaunchOnboarding(props: {
               sdk={client()}
               directory={directory}
               onDone={() => {
+                if (!resumeDirectory()) return dispatch({ type: "setup.done", canOpenDraft: canOpenDraft() })
+
+                // A setup resumed on a later launch opens its chat here: the first-launch run is long over.
                 setResumeDirectory(undefined)
-                dispatch({ type: "setup.done", canOpenDraft: canOpenDraft() })
+
+                if (canOpenDraft())
+                  void tabs.newDraft({ server: sidecar, directory }).then(
+                    (tab) => tabs.select(tab),
+                    (error) => console.error("[desktop-onboarding] draft after setup failed", error),
+                  )
               }}
             />
           )}

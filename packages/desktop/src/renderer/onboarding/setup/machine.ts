@@ -236,7 +236,10 @@ export function transitionSetup(state: SetupState, event: SetupEvent): SetupTran
 
       const resumed = resume(next)
 
-      return { state: resumed.state, effects: [...digest, ...resumed.effects] }
+      // Main marks first launch done before setup shows, so setup is only found again on a relaunch once it is saved.
+      const save: SetupEffect[] = resumed.effects.some((effect) => effect.type === "save") ? [] : [{ type: "save" }]
+
+      return { state: resumed.state, effects: [...digest, ...resumed.effects, ...save] }
     }
 
     case "account.connect": {

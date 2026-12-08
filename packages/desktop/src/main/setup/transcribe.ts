@@ -7,8 +7,8 @@ const TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions"
 const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 
 const TRANSCRIBE_TIMEOUT_MS = 60_000
-/** About ten minutes of compressed speech; a longer answer is refused rather than sent. */
 
+/** About ten minutes of compressed speech; a longer answer is refused rather than sent. */
 const MAX_AUDIO_BYTES = 24 * 1024 * 1024
 
 const EXTENSIONS = new Map([

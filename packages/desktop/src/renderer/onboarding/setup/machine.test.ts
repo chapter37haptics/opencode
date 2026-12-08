@@ -390,6 +390,11 @@ describe("business setup", () => {
     },
   )
 
+  test("saves progress as soon as it loads, so a quit on the welcome screen still comes back", () => {
+    // Main marks first launch done before setup shows; without a save here, setup was never found again.
+    expect(replay([loaded()]).effects).toEqual([[{ type: "save" }]])
+  })
+
   test("a quit mid-draft drafts again on relaunch", () => {
     const progress = { ...newProgress(directory), resume: "drafting" as const }
     const run = replay([loaded({ progress, connected: ["gmail"] })])

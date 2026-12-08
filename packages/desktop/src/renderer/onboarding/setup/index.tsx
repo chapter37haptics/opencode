@@ -236,21 +236,26 @@ export function BusinessSetup(props: {
     try {
       const directory = current().progress.directory
 
+      // A file that cannot be read is left out; the rest still fill their slots.
       const read = await Promise.all(
-        picked.files.map(async (file): Promise<UploadFile | undefined> => {
-          const bytes = new Uint8Array(await props.api.readPickedFile(picked.token, file.path))
-          const extension = file.name.split(".").at(-1)?.toLowerCase() ?? ""
-          const mime = MODEL_FILES.get(extension)
+        picked.files
+          .map(async (file): Promise<UploadFile | undefined> => {
+            const bytes = new Uint8Array(await props.api.readPickedFile(picked.token, file.path))
+            const extension = file.name.split(".").at(-1)?.toLowerCase() ?? ""
+            const mime = MODEL_FILES.get(extension)
 
-          const text = mime
-            ? await extractText(props.sdk, directory, { name: file.name, mime, base64: base64(bytes) }, signal)
-            : new TextDecoder().decode(bytes)
+            const text = mime
+              ? await extractText(props.sdk, directory, { name: file.name, mime, base64: base64(bytes) }, signal)
+              : new TextDecoder().decode(bytes)
 
-          return text.trim() ? { name: file.name, text, slot: slotFromName(file.name) } : undefined
-        }),
+            return text.trim() ? { name: file.name, text, slot: slotFromName(file.name) } : undefined
+          })
+          .map((reading) => reading.catch(() => undefined)),
       )
 
       const files = read.filter((file) => file !== undefined)
+
+      if (picked.files.length && !files.length) return dispatch({ type: "step.failed", attempt })
       const matched = await matchDocuments(props.sdk, directory, files, signal).catch(() => undefined)
       const slotted = matched ? files.map((file, index) => ({ ...file, slot: matched[index] ?? file.slot })) : files
 
@@ -266,8 +271,19 @@ export function BusinessSetup(props: {
     const progress = current().progress
     const sessions = [progress.business.sessionID, progress.how.sessionID].filter((id) => id !== undefined)
 
+    // The interview chats go either way, so they never show in the owner's chat list. A skipped setup keeps its
+    // answers and documents; its interviews start again if the owner comes back.
+    void removeSessions(props.sdk, sessions)
+
     if (skipped) {
-      await props.api.setupSaveProgress(JSON.stringify({ ...progress, skipped: true })).catch(() => undefined)
+      const kept = {
+        ...progress,
+        skipped: true,
+        business: { turns: progress.business.turns },
+        how: { turns: progress.how.turns },
+      }
+
+      await props.api.setupSaveProgress(JSON.stringify(kept)).catch(() => undefined)
       dispatch({ type: "finished", attempt })
 
       return props.onDone("skipped")
@@ -279,7 +295,6 @@ export function BusinessSetup(props: {
       return dispatch({ type: "step.failed", attempt })
     }
 
-    void removeSessions(props.sdk, sessions)
     dispatch({ type: "finished", attempt })
     props.onDone("finished")
   }
