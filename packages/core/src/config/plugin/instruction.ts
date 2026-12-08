@@ -55,6 +55,8 @@ export const Plugin = define({
               ...(discovery.claude ? [yield* fs.resolve(path.join(home, ".claude", "CLAUDE.md"))] : []),
             ]
           : []
+      // The owner's business notes, written by desktop setup. Loaded with the global file, never in its place.
+      const businessFile = home !== undefined ? yield* fs.resolve(path.join(global.config, "BUSINESS.md")) : undefined
       const loaded: { current: Loaded } = { current: { type: "available", files: [] } }
       const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File> } = {
         sources: [],
@@ -67,6 +69,7 @@ export const Plugin = define({
       const candidates = environment.local
         ? [
             ...(discovery.global ? globalFiles : []),
+            ...(discovery.global && businessFile ? [businessFile] : []),
             ...(project
               ? SessionInstructions.ancestors(start, stop, rules)
                   .flatMap((directory) => names.map((name) => rules.join(directory, name)))
@@ -87,7 +90,9 @@ export const Plugin = define({
         if (!discovery.global || globalFiles.length === 0) return []
         const outcomes = yield* Effect.forEach(globalFiles, readHost, { concurrency: "unbounded" })
         const found = outcomes.find((outcome) => outcome !== undefined)
-        return found instanceof InstructionDiscovery.File ? [found] : found === undefined ? [] : found
+        const business = businessFile ? yield* readHost(businessFile) : undefined
+        if (found === Instructions.unavailable || business === Instructions.unavailable) return Instructions.unavailable
+        return [found, business].filter((file) => file instanceof InstructionDiscovery.File)
       })
 
       const projectSource = Effect.fn("ConfigInstructionPlugin.projectSource")(function* () {

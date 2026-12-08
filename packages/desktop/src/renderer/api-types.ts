@@ -13,6 +13,7 @@ import type {
   TaskbarProgressMode,
   TitlebarTheme,
 } from "../shared/ipc-contract"
+import type { SetupAccountID, SetupConnectResult, SetupStatus } from "../shared/ipc-rpc/setup"
 
 export type ElectronAPI = {
   awaitInitialization(): Promise<ServerReadyData>
@@ -93,4 +94,12 @@ export type ElectronAPI = {
   setKeepServiceRunning(enabled: boolean): Promise<void>
   recordFatalRendererError(error: FatalRendererError): Promise<void>
   setNativeTranslations(bundle: DesktopNativeBundle): Promise<void>
+  setupGetStatus(): Promise<SetupStatus>
+  setupConnectAccount(account: SetupAccountID, signal?: AbortSignal): Promise<SetupConnectResult>
+  setupDisconnectAccount(account: SetupAccountID): Promise<void>
+  setupAccountDigest(): Promise<string>
+  setupTranscribe(audio: ArrayBuffer, mime: string): Promise<string>
+  setupLoadProgress(): Promise<string | null>
+  setupSaveProgress(progress: string): Promise<void>
+  setupFinish(business: string): Promise<string>
 }

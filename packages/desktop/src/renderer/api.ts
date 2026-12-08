@@ -100,4 +100,12 @@ export const api: ElectronAPI = {
   setKeepServiceRunning: (enabled) => invoke("AppSetKeepServiceRunning", { enabled }),
   recordFatalRendererError: (error) => invoke("AppRecordFatalRendererError", { error }),
   setNativeTranslations: (bundle) => invoke("AppSetNativeTranslations", { value: bundle }),
+  setupGetStatus: () => invoke("SetupGetStatus").then(mutable),
+  setupConnectAccount: (account, signal) => cancellable("SetupConnectAccount", { account }, signal),
+  setupDisconnectAccount: (account) => invoke("SetupDisconnectAccount", { account }),
+  setupAccountDigest: () => invoke("SetupAccountDigest"),
+  setupTranscribe: (audio, mime) => invoke("SetupTranscribe", { audio: new Uint8Array(audio), mime }),
+  setupLoadProgress: () => invoke("SetupLoadProgress"),
+  setupSaveProgress: (progress) => invoke("SetupSaveProgress", { progress }),
+  setupFinish: (business) => invoke("SetupFinish", { business }),
 }

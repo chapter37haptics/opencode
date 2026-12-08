@@ -21,70 +21,45 @@ Product behavior: see `PRODUCT.md`. The UI should look like `FE-preview.html`.
 
 ## 2. Technical choices
 
+These are the choices as built. Where the first draft of this spec said otherwise, the reason is in the last column.
+
 | Question | Choice | Why |
 |---|---|---|
-| Where the flow lives | New `setup` phase in the existing renderer onboarding machine: `waiting → setup → finishing → seeding → drafting` | One machine per AGENTS.md; no second overlay racing it |
-| Splash | Send `onboarding.settled` when setup first renders | Setup outlasts the 30 s hydration timeout |
-| AI interviews and drafting | Sidecar sessions via `ctx.data.session.create/prompt`, tagged in `metadata`, all tools denied, filtered out of session lists | Same API the voice feature uses (`packages/app/src/voice/tools.ts`); user's default model |
-| Prompt text | The three prompts copied verbatim into one constants file; only `[BUSINESS NAME]` and `[ONE LINE]` replaced | Spec says use as is |
-| Voice | Reuse `packages/app/src/voice/transport.ts` for capture and transcription; typing fallback | No new audio IPC; mic permission already handled |
-| Accounts | `@composio/core` in main only; own auth configs with read-only scopes; slug allowlist as a second guard | Key and tokens never reach the renderer |
-| Account checks | `OnboardingLookup` takes a structured intent (toolkit, fact, date range), caps items and snippet length | Email text is untrusted input to the interviewer |
-| Saving the 5 docs | Markdown files in `<global config>/business-brain/`, loaded as a built-in global instruction source | Config patch has no `instructions` field; avoids overwriting a user's AGENTS.md |
-| Resume | Step, answers, session ids and doc drafts in main sqlite (new migration), reached over IPC | AGENTS.md prefers sqlite; renderer-writable settings store is not used |
-| Composio key | `COMPOSIO_API_KEY` + auth config ids read once in main from `<userData>/composio.env`, never logged | Never in chat or the repo |
+| Where the flow lives | New `setup` state in the renderer onboarding machine: `waiting → finishing → seeding → setup → drafting`. Setup has its own pure machine in `setup/machine.ts` | Setup needs the default project to exist, so it runs after seeding. One lifecycle machine; setup steps kept out of it |
+| Splash | `notify-settled` fires when setup starts | Setup outlasts the 30 s hydration timeout |
+| AI interviews and drafting | Sidecar sessions through `sdk.api.session.create/prompt`, `experimental.session.wait`, `message.list`. Tagged `metadata.businessSetup`, every tool denied, removed when setup finishes | Uses the owner's default model with no new server code |
+| Prompt text | The three prompts copied verbatim in `setup/prompts.ts`; only `[BUSINESS NAME]` and `[ONE LINE]` filled | Spec says use as is |
+| Voice | `MediaRecorder` in the renderer, audio sent over IPC, transcribed in main with OpenAI `gpt-4o-mini-transcribe`. No key means typing | The app's voice stack is a live call, not one answer at a time. Decision approved by the owner |
+| Accounts | `@composio/core` in main only. One fixed read per account (`DIGEST_READS`); the renderer can only name an account | Key and tokens never reach the renderer; nothing can send or delete |
+| Account checks | Main builds a capped digest (4,000 chars per account, chosen text fields only). A throwaway session compares each answer with it and returns `fits`, `conflict` or nothing | Email text is untrusted; it only ever reaches a tool-less session |
+| Saving the docs | One file, `<global config>/BUSINESS.md`, with a section per document, loaded next to the global `AGENTS.md` | A missing folder broke instruction watching; the config folder always exists |
+| Resume | Progress JSON in the main settings store (`businessSetupProgress`), written after every step, cleared on finish | Small single-row state; no migration needed |
+| Keys | `COMPOSIO_API_KEY`, `OPENAI_API_KEY` and optional `COMPOSIO_AUTH_CONFIG_*` read from `<userData>/setup.env` on each use, never logged | Never in chat or the repo; adding the file needs no restart |
 
-## 3. Proposed changes
+## 3. Changes
 
-- `packages/desktop/src/renderer/onboarding/machine.ts` updated: add `setup` phase and its events; fix draft opening after reveal.
-- `packages/desktop/src/renderer/onboarding/setup/machine.ts` created: pure step machine (connect, talk, draft, how, review, upload, done).
-- `packages/desktop/src/renderer/onboarding/setup/*.tsx` created: Welcome, Interview, Drafting, Review, Upload screens, full-window blue layer.
-- `packages/desktop/src/renderer/onboarding/setup/prompts.ts` created: the three prompts verbatim plus placeholder fill.
-- `packages/desktop/src/renderer/onboarding/setup/interview.ts` created: session driver, one question per turn, reads replies after idle.
-- `packages/desktop/src/renderer/onboarding/index.tsx` updated: renders setup layer, dispatches settled on first render.
-- `packages/desktop/src/shared/ipc-rpc/onboarding.ts` created: RPCs for progress, accounts, lookup, docs save, upload match, mic status.
-- `packages/desktop/src/shared/ipc-rpc.ts` updated: add the onboarding group.
-- `packages/desktop/src/main/ipc-handlers/onboarding.ts` created, `src/main/ipc.ts` updated: compose handlers.
-- `packages/desktop/src/main/onboarding/composio.ts` created: env load, link, status poll with timeout and cancel, disconnect, allowlisted reads.
-- `packages/desktop/src/main/onboarding/connect-machine.ts` created: pure per-account connect machine.
-- `packages/desktop/src/main/onboarding/documents.ts` created: write the 5 docs, extract text from PDF/Word/text uploads.
-- `packages/desktop/src/main/storage/schema.ts` + new migration updated/created: `onboarding_progress` table.
-- `packages/desktop/src/main/lifecycle/onboarding{,-machine}.ts` updated: stay pending until setup completes; one window owns setup.
-- `packages/core/src/config/plugin/instruction.ts` updated: add `<global.config>/business-brain/*.md` as a global source, watched.
-- `packages/app/src/runtime/i18n/en.ts` updated: all setup copy as `desktop.setup.*` keys.
-- `packages/app` session list filters updated: hide sessions with onboarding metadata.
-- `packages/desktop/package.json` updated: add `@composio/core`.
-- Settings entry "Redo business setup" updated in the desktop settings page.
+- `packages/core/src/config/plugin/instruction.ts`: `<global config>/BUSINESS.md` is a watched global instruction source.
+- `packages/desktop/src/shared/ipc-rpc/setup.ts`, `shared/ipc-rpc.ts`: `SetupRpcs` (status, connect, disconnect, digest, transcribe, load/save progress, finish).
+- `packages/desktop/src/main/setup/{env,accounts,digest,transcribe,progress}.ts`, `main/ipc-handlers/setup.ts`, `main/ipc.ts`: the main side.
+- `packages/desktop/src/renderer/api{,-types}.ts`: renderer calls.
+- `packages/desktop/src/renderer/onboarding/machine.ts`, `index.tsx`: the `setup` state, the setup layer, resume on later launches.
+- `packages/desktop/src/renderer/onboarding/setup/`: `machine.ts` (steps), `index.tsx` (screens and effect driver), `ai.ts` (sessions), `documents.ts` (split, gaps, BUSINESS.md), `prompts.ts`, `recorder.ts`, `setup.css`.
+- `packages/app/src/runtime/i18n/en.ts`: all copy as `desktop.setup.*` keys.
+- `packages/desktop/package.json`: `@composio/core` 0.31.0.
 
-No analytics event registry exists in this repo, so no event files change.
+Not in this change: a Settings entry to redo setup (Behavior 26), and hiding setup sessions from the session list while setup runs (they are removed when it ends).
 
-## 4. How each file serves the direction
+## 4. Testing
 
-| File | Contributes |
-|---|---|
-| `renderer/onboarding/machine.ts`, `setup/machine.ts` | One lifecycle, pure transitions, resumable steps |
-| `setup/interview.ts`, `prompts.ts` | Interviews and drafting through sidecar sessions with exact prompt text |
-| `main/onboarding/composio.ts`, `connect-machine.ts` | Read-only account access kept in main |
-| `ipc-rpc/onboarding.ts`, `ipc-handlers/onboarding.ts` | Typed boundary; renderer never sees keys or tokens |
-| `main/onboarding/documents.ts`, `instruction.ts` | Docs saved once, used in every later chat |
-| `storage/schema.ts` + migration | Quit-and-resume |
+- `setup/machine.test.ts`: interview turns, voice and typing, mic refused, empty transcript, account checks and conflicts, drafting, gaps, upload matching, finish and skip, resume from each step, stale replies ignored.
+- `setup/documents.test.ts`: draft splitting, gap filling, BUSINESS.md output, slot guesses, model reply parsing.
+- `onboarding/machine.test.ts`: the new setup step in the first-launch run.
+- `main/setup/setup.test.ts`: `setup.env` parsing and the account digest cap.
+- `core/test/instruction-discovery.test.ts`: BUSINESS.md is watched and loaded after the global file.
+- Manual: run the app with `OPENCODE_TEST_ONBOARDING`, walk each screen, and check keyboard use and copy.
 
-## 5. Testing
+## 5. Risks
 
-- Behavior 1, 6, 7, 21, 24, 26: unit tests on `setup/machine.ts` transitions (table form).
-- Behavior 2-5: unit test on `connect-machine.ts` (success, cancel, timeout, retry); IPC table test through raw messages.
-- Behavior 8-11, 16: manual run with mic allowed and denied; screenshot of each.
-- Behavior 12-13: unit test that `OnboardingLookup` only runs allowlisted read slugs and caps output.
-- Behavior 14-15, 17: unit test that prompts match the source text byte for byte after placeholder fill.
-- Behavior 18-20: manual: answer a gap by voice, doc updates in place.
-- Behavior 22-23: unit test on slot matching with five sample files.
-- Behavior 25: unit test on progress save/restore; manual quit mid-interview.
-- Behavior 27: manual with network off.
-- Behavior 28-29: keyboard-only pass; copy review against the no-jargon and no-course-name rule.
-- Instruction loading: core test that files in `business-brain/` appear in a new session's instructions.
-
-## 6. Risks
-
-- The Composio API key is project-wide: anyone holding it can read every connected account. Fine for one machine; shipping to customers needs a small backend that issues per-user sessions.
-- The existing voice stack needs an OpenAI voice model; a brand-new user may have none, so typing must always work. **Open question:** which speech service new users get by default.
-- Interview sessions use the user's default model; with no provider set up, the flow must ask them to pick one first.
+- The Composio API key is project-wide: anyone holding it can read every connected account. Fine on one machine; before shipping to customers it moves behind a small server that issues per-user sessions (approved plan).
+- Voice needs an OpenAI key on the machine; without one, answers are typed.
+- Interview sessions use the owner's default model; with no provider set up, the interview shows its retry state.
